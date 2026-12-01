@@ -8,22 +8,21 @@ struct GoogleCastMetadata {
 
 let package = Package(
     name: "CapgoCapacitorJwPlayer",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS(.v16)],
     products: [
         .library(
             name: "CapgoCapacitorJwPlayer",
             targets: ["JwPlayerPlugin"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0"),
+        .package(url: "https://github.com/ionic-team/capacitor.git", from: "9.0.0"),
         .package(url: "https://github.com/jwplayer/JWPlayerKit-package.git", .upToNextMajor(from: "4.28.3"))
     ],
     targets: [
         .target(
             name: "JwPlayerPlugin",
             dependencies: [
-                .product(name: "Capacitor", package: "capacitor-swift-pm"),
-                .product(name: "Cordova", package: "capacitor-swift-pm"),
+                .product(name: "Capacitor", package: "capacitor"),
                 .product(name: "JWPlayerKit", package: "JWPlayerKit-package")
             ],
             path: "ios/Sources/JwPlayerPlugin"),
