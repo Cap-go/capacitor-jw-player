@@ -18,6 +18,8 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
   private previouslyFocused: HTMLElement | null = null;
   // Escape key handler while the overlay is open
   private keydownHandler: ((event: KeyboardEvent) => void) | null = null;
+  // Background elements made inert while the overlay is open, restored on close
+  private inertElements: HTMLElement[] = [];
 
   // Generate a UUID that works in all browsers
   private generateUUID(): string {
@@ -94,6 +96,15 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
     this.overlayDiv.appendChild(playerDiv);
     this.overlayDiv.appendChild(closeButton);
     document.body.appendChild(this.overlayDiv);
+
+    // Keep keyboard focus and assistive tech inside the modal: make everything
+    // else in <body> inert. Elements that were already inert are left alone.
+    for (const child of Array.from(document.body.children)) {
+      if (child !== this.overlayDiv && child instanceof HTMLElement && !child.inert) {
+        child.inert = true;
+        this.inertElements.push(child);
+      }
+    }
 
     // Escape closes the player, like any other modal
     this.keydownHandler = (event: KeyboardEvent) => {
@@ -208,6 +219,10 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
       this.overlayDiv.parentNode.removeChild(this.overlayDiv);
     }
     this.overlayDiv = null;
+    for (const element of this.inertElements) {
+      element.inert = false;
+    }
+    this.inertElements = [];
     const toFocus = this.previouslyFocused;
     this.previouslyFocused = null;
     if (toFocus?.isConnected) {
