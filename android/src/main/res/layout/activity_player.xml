@@ -12,17 +12,19 @@
         android:layout_height="match_parent"
         android:layout_centerInParent="true" />
 
-    <!-- Optional: Add a custom close button if needed -->
+    <!-- Close button: 48dp touch target with ripple. Top/start margins are
+         extended at runtime by the status bar and display cutout insets. -->
     <ImageButton
         android:id="@+id/close_button"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_alignParentTop="true"
         android:layout_alignParentStart="true"
-        android:layout_margin="16dp"
-        android:background="@drawable/close_button_background" 
-        android:src="@android:drawable/ic_menu_close_clear_cancel" 
-        android:contentDescription="@string/close_player" 
-        android:elevation="4dp"/>
+        android:layout_margin="12dp"
+        android:background="@drawable/close_button_background"
+        android:src="@drawable/ic_player_close"
+        android:scaleType="center"
+        android:contentDescription="@string/close_player"
+        android:elevation="4dp" />
 
-</RelativeLayout> 
+</RelativeLayout>
