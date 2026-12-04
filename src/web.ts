@@ -111,6 +111,8 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
       if (event.key === 'Escape' && !event.defaultPrevented) {
         event.preventDefault();
         this.dismiss();
+      } else if (event.key === 'Tab') {
+        this.trapTab(event);
       }
     };
     document.addEventListener('keydown', this.keydownHandler);
@@ -203,6 +205,38 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
 }
 `;
     document.head.appendChild(style);
+  }
+
+  private static readonly FOCUSABLE_SELECTOR =
+    'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), ' +
+    'textarea:not([disabled]), iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), ' +
+    '[tabindex]:not([tabindex="-1"])';
+
+  // Wrap Tab / Shift+Tab between the first and last focusable elements of the overlay
+  // (close button and JW Player controls) so focus never leaves the modal.
+  private trapTab(event: KeyboardEvent): void {
+    const overlay = this.overlayDiv;
+    if (!overlay) return;
+    const focusable = Array.from(overlay.querySelectorAll<HTMLElement>(JwPlayerWeb.FOCUSABLE_SELECTOR)).filter(
+      (el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert]'),
+    );
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    const inside = active instanceof Node && overlay.contains(active);
+    if (event.shiftKey) {
+      if (!inside || active === first) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (!inside || active === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   // Remove the player, overlay and listeners, and restore focus. Does not emit events.
