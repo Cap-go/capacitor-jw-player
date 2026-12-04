@@ -212,13 +212,22 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
     'textarea:not([disabled]), iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), ' +
     '[tabindex]:not([tabindex="-1"])';
 
+  // Focusable by keyboard right now: not disabled (whatever its tabindex), not inert,
+  // rendered, and not hidden with visibility: hidden/collapse.
+  private static isTabbable(el: HTMLElement): boolean {
+    if (el.tabIndex < 0 || el.matches(':disabled') || el.closest('[inert]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const visibility = getComputedStyle(el).visibility;
+    return visibility !== 'hidden' && visibility !== 'collapse';
+  }
+
   // Wrap Tab / Shift+Tab between the first and last focusable elements of the overlay
   // (close button and JW Player controls) so focus never leaves the modal.
   private trapTab(event: KeyboardEvent): void {
     const overlay = this.overlayDiv;
     if (!overlay) return;
-    const focusable = Array.from(overlay.querySelectorAll<HTMLElement>(JwPlayerWeb.FOCUSABLE_SELECTOR)).filter(
-      (el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert]'),
+    const focusable = Array.from(overlay.querySelectorAll<HTMLElement>(JwPlayerWeb.FOCUSABLE_SELECTOR)).filter((el) =>
+      JwPlayerWeb.isTabbable(el),
     );
     if (focusable.length === 0) {
       event.preventDefault();
