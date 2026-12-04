@@ -14,6 +14,10 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
   private overlayDiv: HTMLDivElement | null = null;
   // Store JW Player instance
   private jwPlayerInstance: jwplayer.JWPlayer | null = null;
+  // Element focused before the overlay opened, restored on close
+  private previouslyFocused: HTMLElement | null = null;
+  // Escape key handler while the overlay is open
+  private keydownHandler: ((event: KeyboardEvent) => void) | null = null;
 
   // Generate a UUID that works in all browsers
   private generateUUID(): string {
@@ -52,84 +56,56 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
       throw new Error('JW Player script failed to load properly - jwplayer() function not found');
     }
 
-    // Create fullscreen overlay div
+    // Remove an existing overlay (and its player) before creating a new one
     if (this.overlayDiv) {
-      // Remove existing overlay if it exists
-      document.body.removeChild(this.overlayDiv);
-      this.overlayDiv = null;
+      this.teardownOverlay();
     }
 
-    // Create new overlay div (this will be our red background container)
-    this.overlayDiv = document.createElement('div');
+    JwPlayerWeb.injectStyles();
 
-    // Style the outer overlay to take up 100% of screen
-    Object.assign(this.overlayDiv.style, {
-      position: 'fixed',
-      top: '0',
-      left: '0',
-      width: '100%',
-      height: '100%',
-      zIndex: '9999',
-      display: 'flex',
-    });
+    // Remember what had focus so it can be restored when the player closes
+    this.previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    // Fullscreen overlay hosting the player, exposed as a modal dialog
+    this.overlayDiv = document.createElement('div');
+    this.overlayDiv.className = 'capgo-jw-overlay';
+    this.overlayDiv.setAttribute('role', 'dialog');
+    this.overlayDiv.setAttribute('aria-modal', 'true');
+    this.overlayDiv.setAttribute('aria-label', 'Video player');
 
     // Create the inner div for the player
     const playerDiv = document.createElement('div');
     const uniqueId = this.generateUUID();
     const id = `jw-player-${uniqueId}`;
     playerDiv.id = id;
+    playerDiv.className = 'capgo-jw-player';
 
-    // Style the inner player div
-    Object.assign(playerDiv.style, {
-      width: '100%',
-      height: '100%',
-      margin: '0 auto',
-    });
-
-    // Create close (X) button
+    // Close button: 44px hit target, labelled for assistive tech, inset from notches
     const closeButton = document.createElement('button');
-    closeButton.textContent = 'X';
-    Object.assign(closeButton.style, {
-      position: 'absolute',
-      top: '10px',
-      left: '10px',
-      background: 'rgba(0, 0, 0, 0.5)',
-      color: 'white',
-      border: 'none',
-      borderRadius: '50%',
-      width: '30px',
-      height: '30px',
-      fontSize: '16px',
-      fontWeight: 'bold',
-      cursor: 'pointer',
-      zIndex: '10000',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: '0',
-    });
+    closeButton.type = 'button';
+    closeButton.className = 'capgo-jw-close';
+    closeButton.setAttribute('aria-label', 'Close player');
+    closeButton.innerHTML =
+      '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">' +
+      '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" fill="none"/>' +
+      '</svg>';
+    closeButton.addEventListener('click', () => this.dismiss());
 
-    // Add click handler to close button
-    closeButton.addEventListener('click', () => {
-      if (this.jwPlayerInstance) {
-        this.jwPlayerInstance.remove();
-        this.jwPlayerInstance = null;
-      }
-      if (this.overlayDiv?.parentNode) {
-        document.body.removeChild(this.overlayDiv);
-        this.overlayDiv = null;
-        this.notifyListeners('playerDismissed', {});
-      }
-    });
-
-    // Append inner div to the red overlay
     this.overlayDiv.appendChild(playerDiv);
-
-    // Append close button to overlay
     this.overlayDiv.appendChild(closeButton);
-
-    // Append outer div to body
     document.body.appendChild(this.overlayDiv);
+
+    // Escape closes the player, like any other modal
+    this.keydownHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        this.dismiss();
+      }
+    };
+    document.addEventListener('keydown', this.keydownHandler);
+
+    // Move focus into the overlay so keyboard and screen reader users land on it
+    closeButton.focus({ preventScroll: true });
 
     // Setup player on the inner div
     this.jwPlayerInstance = jwplayer(id).setup({
@@ -145,6 +121,107 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
     this.setupEventHandlers();
 
     return;
+  }
+
+  private static readonly STYLE_ID = 'capgo-jw-player-styles';
+
+  // Inject the overlay stylesheet once. Pseudo-classes (:active, :focus-visible) and
+  // media queries cannot be expressed with inline styles.
+  private static injectStyles(): void {
+    if (document.getElementById(JwPlayerWeb.STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = JwPlayerWeb.STYLE_ID;
+    style.textContent = `
+.capgo-jw-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  background: #000;
+  overscroll-behavior: contain;
+}
+.capgo-jw-player {
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+}
+.capgo-jw-close {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 10000;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.capgo-jw-close:hover {
+  background: rgba(0, 0, 0, 0.7);
+}
+.capgo-jw-close:active {
+  transform: scale(0.92);
+  background: rgba(0, 0, 0, 0.8);
+}
+.capgo-jw-close:focus {
+  outline: none;
+}
+.capgo-jw-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .capgo-jw-close {
+    transition: background-color 120ms linear;
+  }
+  .capgo-jw-close:active {
+    transform: none;
+  }
+}
+`;
+    document.head.appendChild(style);
+  }
+
+  // Remove the player, overlay and listeners, and restore focus. Does not emit events.
+  private teardownOverlay(): void {
+    if (this.jwPlayerInstance) {
+      this.jwPlayerInstance.remove();
+      this.jwPlayerInstance = null;
+    }
+    if (this.keydownHandler) {
+      document.removeEventListener('keydown', this.keydownHandler);
+      this.keydownHandler = null;
+    }
+    if (this.overlayDiv?.parentNode) {
+      this.overlayDiv.parentNode.removeChild(this.overlayDiv);
+    }
+    this.overlayDiv = null;
+    const toFocus = this.previouslyFocused;
+    this.previouslyFocused = null;
+    if (toFocus?.isConnected) {
+      toFocus.focus({ preventScroll: true });
+    }
+  }
+
+  // User-initiated close (close button or Escape)
+  private dismiss(): void {
+    const wasOpen = !!this.overlayDiv?.parentNode;
+    this.teardownOverlay();
+    if (wasOpen) {
+      this.notifyListeners('playerDismissed', {});
+    }
   }
 
   // Setup unified event handlers to match iOS and Android
@@ -233,13 +310,7 @@ export class JwPlayerWeb extends WebPlugin implements JwPlayerPlugin {
 
   async stop(): Promise<void> {
     if (this.jwPlayerInstance) {
-      this.jwPlayerInstance.remove();
-      this.jwPlayerInstance = null;
-
-      if (this.overlayDiv?.parentNode) {
-        document.body.removeChild(this.overlayDiv);
-        this.overlayDiv = null;
-      }
+      this.teardownOverlay();
 
       // The complete event will be triggered by the JW Player event handler,
       // but since we're removing the player instance, we need to send it manually here
