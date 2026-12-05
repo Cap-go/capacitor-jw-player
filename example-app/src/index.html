@@ -12,94 +12,151 @@
 <title>@capgo/capacitor-jw-player</title>
 
 <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #111111;
+        --card: #f5f5f5;
+        --result: #e8f0fe;
+        --accent: #0078d7;
+        --accent-hover: #005a9e;
+        --accent-active: #004275;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #000000;
+          --fg: #f2f2f2;
+          --card: #1c1c1e;
+          --result: #14233a;
+          /* White labels need >= 4.5:1: #0064d2 ~5.9:1, #0058b8 ~7:1, #004a9a ~8.9:1. */
+          --accent: #0064d2;
+          --accent-hover: #0058b8;
+          --accent-active: #004a9a;
+        }
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
       html {
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
         touch-action: manipulation;
-        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        background: var(--bg);
+        color: var(--fg);
       }
       body {
+        margin: 0;
+        min-height: 100vh;
+        overflow-x: hidden;
         overscroll-behavior: none;
         -webkit-tap-highlight-color: transparent;
+        /* Keep content clear of the status bar, the Duo cover camera, punch holes and the home indicator. */
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       }
 
       .container {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 20px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        width: 100%;
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      h1 {
+        margin: 8px 0 0;
+        font-size: clamp(22px, 5vw, 32px);
+        text-align: center;
+      }
+      /* Wide screens (unfolded foldables, tablets, landscape): two columns of cards. */
+      @media (min-width: 720px) {
+        .container {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          align-items: start;
+        }
+        .container > h1,
+        .container > .action-result {
+          grid-column: 1 / -1;
+        }
       }
       .play-button {
-        background-color: #0078d7;
+        background-color: var(--accent);
         color: white;
         border: none;
-        border-radius: 4px;
-        padding: 12px 24px;
+        border-radius: 8px;
+        min-height: 44px;
+        padding: 10px 18px;
         font-size: 16px;
-        margin-top: 10px;
         cursor: pointer;
+        max-width: 100%;
+        overflow-wrap: anywhere;
         transition: background-color 0.3s;
       }
-      .play-button:hover {
-        background-color: #005a9e;
+      @media (hover: hover) {
+        .play-button:hover {
+          background-color: var(--accent-hover);
+        }
       }
       .play-button:active {
-        background-color: #004275;
+        background-color: var(--accent-active);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .play-button {
+          transition: none;
+        }
       }
       .button-container {
         display: flex;
         gap: 10px;
-        margin-top: 10px;
         flex-wrap: wrap;
         justify-content: center;
-      }
-      .controls-section {
-        margin-top: 30px;
-        border-top: 1px solid #ccc;
-        padding-top: 20px;
-        width: 100%;
-        max-width: 600px;
       }
       .section-title {
         font-size: 18px;
         font-weight: bold;
-        margin-bottom: 10px;
+        margin-bottom: 12px;
       }
       .control-row {
         display: flex;
         align-items: center;
-        margin-bottom: 10px;
+        flex-wrap: wrap;
+        gap: 10px;
+        width: 100%;
+        justify-content: center;
       }
       .control-input {
-        margin-right: 10px;
-        padding: 5px;
+        padding: 8px;
         width: 100px;
+        min-height: 44px;
+        font-size: 16px;
       }
       .smaller-button {
-        padding: 8px 16px;
         font-size: 14px;
       }
       .category-section {
-        background-color: #f5f5f5;
-        border-radius: 8px;
-        padding: 15px;
-        margin-top: 20px;
-        width: 100%;
+        background-color: var(--card);
+        border-radius: 12px;
+        padding: 16px;
+        min-width: 0;
       }
       .action-result {
-        background-color: #e8f0fe;
-        border-radius: 4px;
-        padding: 10px;
-        margin-top: 20px;
-        width: 100%;
+        background-color: var(--result);
+        border-radius: 8px;
+        padding: 12px;
         min-height: 50px;
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
     </style>
   </head>
   <body>
     <main class="container">
       <h1>Capacitor JW Player</h1>
+
+      <!-- Result Display (kept at the top so it stays visible on small cover screens) -->
+      <div class="action-result" id="resultDisplay" role="status" aria-live="polite">Results will appear here</div>
       
       <!-- Play Videos Section -->
       <div class="category-section">
@@ -113,7 +170,7 @@
       </div>
 
       <div class="category-section">
-        <div class="section-title">Play Videos</div>
+        <div class="section-title">Play Videos (autostart)</div>
         <div class="button-container">
           <button id="playVideoAutostart1" class="play-button">Video (AS): 7mjctscM</button>
           <button id="playVideoAutostart2" class="play-button">Video (AS): eRJJMuHN</button>
@@ -217,8 +274,6 @@
         </div>
       </div>
       
-      <!-- Result Display -->
-      <div class="action-result" id="resultDisplay">Results will appear here</div>
     </main>
 
     <script src="./js/example.js" type="module"></script>

@@ -19,6 +19,13 @@ const showResult = (title, data) => {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // Wire the UI first so the buttons keep working (and report errors) even when
+    // initialize() rejects, e.g. when no license key is configured for this build.
+    setupEventListeners();
+    // Register listeners one by one before initialize(): on web each first call loads the
+    // implementation, so concurrent calls could attach to different instances.
+    await setupPlayerEventListeners();
+
     try {
         console.log('Initializing JW Player');
         const platform = Capacitor.getPlatform();
@@ -35,13 +42,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 playerUrl: playerUrl
             });
         }
-        
-        // Set up event listeners
-        setupEventListeners();
-        
-        // Listen for player events
-        setupPlayerEventListeners();
-        
+
         showResult('JW Player initialized successfully', '');
     } catch (error) {
         console.error('Failed to initialize JW Player:', error);
@@ -99,33 +100,33 @@ function setupEventListeners() {
 }
 
 // Set up JW Player event listeners
-function setupPlayerEventListeners() {
-    JwPlayer.addListener('ready', () => {
+async function setupPlayerEventListeners() {
+    await JwPlayer.addListener('ready', () => {
         showResult('Player Event', 'Player is ready');
     });
     
-    JwPlayer.addListener('play', () => {
+    await JwPlayer.addListener('play', () => {
         showResult('Player Event', 'Playback started');
     });
     
-    JwPlayer.addListener('pause', (data) => {
+    await JwPlayer.addListener('pause', (data) => {
         showResult('Player Event', `Playback paused. Reason: ${data.reason}`);
     });
     
-    JwPlayer.addListener('complete', () => {
+    await JwPlayer.addListener('complete', () => {
         showResult('Player Event', 'Playback completed');
     });
     
-    JwPlayer.addListener('time', (data) => {
+    await JwPlayer.addListener('time', (data) => {
         // We don't want to flood the UI with time updates
         console.log(`Position: ${data.position}, Duration: ${data.duration}`);
     });
     
-    JwPlayer.addListener('error', (data) => {
+    await JwPlayer.addListener('error', (data) => {
         showResult('Player Error', data.message || 'Unknown error');
     });
     
-    JwPlayer.addListener('playerDismissed', () => {
+    await JwPlayer.addListener('playerDismissed', () => {
         showResult('Player Event', 'Player dismissed');
     });
 }
