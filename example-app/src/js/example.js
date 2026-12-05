@@ -19,6 +19,11 @@ const showResult = (title, data) => {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // Wire the UI first so the buttons keep working (and report errors) even when
+    // initialize() rejects, e.g. when no license key is configured for this build.
+    setupEventListeners();
+    setupPlayerEventListeners();
+
     try {
         console.log('Initializing JW Player');
         const platform = Capacitor.getPlatform();
@@ -35,13 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 playerUrl: playerUrl
             });
         }
-        
-        // Set up event listeners
-        setupEventListeners();
-        
-        // Listen for player events
-        setupPlayerEventListeners();
-        
+
         showResult('JW Player initialized successfully', '');
     } catch (error) {
         console.error('Failed to initialize JW Player:', error);

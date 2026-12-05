@@ -7,7 +7,6 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.Rational;
 import android.view.KeyEvent;
@@ -74,6 +73,8 @@ public class PlayerActivity
     private JWPlayerView mPlayerView;
     private JWPlayer mPlayer;
     private ImageButton mCloseButton;
+    private int mVideoWidth;
+    private int mVideoHeight;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,6 +97,12 @@ public class PlayerActivity
 
         mPlayerView = findViewById(R.id.jwplayer);
         mPlayer = mPlayerView.getPlayer();
+        // Keep the PiP source rect hint in sync with the player bounds (fold/unfold, rotation, resize).
+        mPlayerView.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (l != oldL || t != oldT || r != oldR || b != oldB) {
+                updatePipSourceRectHint();
+            }
+        });
         mPlayer.registerActivityForPip(this, getSupportActionBar());
 
         // Delete fullscreen button
@@ -347,42 +354,36 @@ public class PlayerActivity
 
     public void onMeta(MetaEvent metaEvent) {
         Metadata metadata = metaEvent.getMetadata();
-        // Calculate aspect ratio and ensure it's within PiP bounds (2.38:1 to 1:2.38)
-        // The aspect ratio allows up to .39 but, i want to be safe and set it to 2.38
-        float aspectRatio = (float) metadata.getWidth() / metadata.getHeight();
         int width = metadata.getWidth();
         int height = metadata.getHeight();
-
-        if (aspectRatio > 2.38f) {
-            // Too wide, adjust width, let's not handle it
-            return;
-        } else if (aspectRatio < 1 / 2.38f) {
-            // Too tall, adjust height, let's not handle it for now
+        // Android only accepts PiP aspect ratios between 1:2.39 and 2.39:1.
+        if (!PipGeometry.isSupportedAspectRatio(width, height)) {
             return;
         }
-
-        Rational rational = new Rational(width, height);
-        // Get the display metrics for the current screen
-        DisplayMetrics displayMetrics = new DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getMetrics(displayMetrics);
-        int screenWidth = displayMetrics.widthPixels;
-
-        // Calculate one-third of screen width and round to nearest even number
-        int thirdWidth = (int) Math.round((double) screenWidth / 3.0);
-        if (thirdWidth % 2 != 0) {
-            // If odd, round up to next even number
-            thirdWidth += 1;
-        }
-
-        int thirdHeight = (int) Math.round(((double) screenWidth / 3.0) * aspectRatio);
-        if (thirdHeight % 2 != 0) {
-            // If odd, round up to next even number
-            thirdHeight += 1;
-        }
-
+        mVideoWidth = width;
+        mVideoHeight = height;
         if (mPlayer != null) {
-            mPlayer.setPipAspectRatio(rational);
-            mPlayer.setPipSourceRectHint(new Rect(0, 0, thirdWidth, thirdHeight));
+            mPlayer.setPipAspectRatio(new Rational(width, height));
+        }
+        updatePipSourceRectHint();
+    }
+
+    /**
+     * Points the PiP source rect hint at where the video is actually drawn right now. The player
+     * bounds change on fold/unfold, rotation and window resizes, so this runs again from the
+     * player's layout listener instead of caching a screen size once.
+     */
+    private void updatePipSourceRectHint() {
+        if (mPlayer == null || mPlayerView == null || mVideoWidth <= 0 || mVideoHeight <= 0) {
+            return;
+        }
+        Rect bounds = new Rect();
+        if (!mPlayerView.getGlobalVisibleRect(bounds)) {
+            return;
+        }
+        int[] hint = PipGeometry.fitCentered(bounds.left, bounds.top, bounds.right, bounds.bottom, mVideoWidth, mVideoHeight);
+        if (hint != null) {
+            mPlayer.setPipSourceRectHint(new Rect(hint[0], hint[1], hint[2], hint[3]));
         }
     }
 

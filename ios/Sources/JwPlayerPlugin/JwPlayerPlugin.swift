@@ -91,20 +91,17 @@ public class JwPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     //     print(function + " - " + message)
     // }
 
-    // @objc func initialize(_ call: CAPPluginCall) {
-    //     print("[JWPlayer] initialize called")
-    //     guard let licenseKey = call.getString("licenseKey") else {
-    //         print("[JWPlayer] Error: licenseKey is missing")
-    //         call.reject("licenseKey is required for initialize")
-    //         return
-    //     }
+    @objc func initialize(_ call: CAPPluginCall) {
+        guard let licenseKey = call.getString("licenseKey"), !licenseKey.isEmpty else {
+            print("[JWPlayer] Error: licenseKey is missing")
+            call.reject("licenseKey is required for initialize")
+            return
+        }
 
-    //     print("[JWPlayer] Setting license key")
-    //     JWPlayerKitLicense.setLicenseKey(licenseKey)
-    //     print("[JWPlayer] License key set successfully")
-
-    //     call.resolve()
-    // }
+        JWPlayerKitLicense.setLicenseKey(licenseKey)
+        print("[JWPlayer] License key set")
+        call.resolve()
+    }
 
     @objc func play(_ call: CAPPluginCall) {
         print("[JWPlayer] play called with options: \(call.options)")
@@ -633,8 +630,10 @@ class CustomPlayerViewController: JWPlayerViewController, JWPlayerViewController
         // Ensure player is always fullscreen
         modalPresentationStyle = .fullScreen
 
-        // Configure the player view to fill the screen
-        view.frame = UIScreen.main.bounds
+        // Size comes from the presentation container, never from UIScreen.main.bounds:
+        // that value is read once here and goes stale on a fold/unfold, rotation or
+        // multitasking resize. Autoresizing keeps the view glued to its container.
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         self.forceFullScreenOnLandscape = false
         self.forceLandscapeOnFullScreen = false
         print("[JWPlayer] Fullscreen config set")
