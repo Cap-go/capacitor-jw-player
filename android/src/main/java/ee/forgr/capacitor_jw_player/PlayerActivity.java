@@ -14,9 +14,13 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.google.android.gms.cast.CastMediaControlIntent;
 import com.google.android.gms.cast.LaunchOptions;
 import com.google.android.gms.cast.framework.CastOptions;
@@ -108,15 +112,17 @@ public class PlayerActivity
         // Setup Close Button
         mCloseButton = findViewById(R.id.close_button);
         mCloseButton.setOnClickListener((v) -> finish());
+        applyCloseButtonInsets();
 
         ControlbarViewModel controlbarViewModel = (ControlbarViewModel) mPlayer.getViewModelForUiGroup(UiGroup.CONTROLBAR);
 
         controlbarViewModel.isUiLayerVisible().observe(this, (isVisible) -> {
             if (isInPictureInPictureMode()) {
+                mCloseButton.animate().cancel();
                 mCloseButton.setVisibility(View.GONE);
                 return;
             }
-            mCloseButton.setVisibility(isVisible ? View.VISIBLE : View.INVISIBLE);
+            setCloseButtonVisible(isVisible);
         });
 
         // Set the static instance reference in the plugin
@@ -273,9 +279,12 @@ public class PlayerActivity
         Log.d(TAG, "onPictureInPictureModeChanged: " + isInPictureInPictureMode);
         if (isInPictureInPictureMode) {
             // PiP is active, hide controls like the close button
+            mCloseButton.animate().cancel();
             mCloseButton.setVisibility(View.GONE);
         } else {
             // PiP is inactive, restore UI
+            mCloseButton.animate().cancel();
+            mCloseButton.setAlpha(1f);
             mCloseButton.setVisibility(View.VISIBLE);
             if (getWindow() != null) {
                 hideSystemUI(); // Re-hide system bars when exiting PiP
@@ -393,6 +402,52 @@ public class PlayerActivity
     }
 
     // --- System UI Helpers ---
+    /**
+     * Keeps the close button clear of the status bar, navigation bar (landscape) and
+     * display cutouts. Uses the insets ignoring visibility so the button does not jump
+     * when transient system bars are swiped in over the immersive player.
+     */
+    private void applyCloseButtonInsets() {
+        final ViewGroup.MarginLayoutParams baseParams = (ViewGroup.MarginLayoutParams) mCloseButton.getLayoutParams();
+        final int baseTop = baseParams.topMargin;
+        final int baseStart = baseParams.getMarginStart();
+        ViewCompat.setOnApplyWindowInsetsListener(mCloseButton, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars());
+            Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            boolean rtl = v.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+            int startInset = rtl ? Math.max(bars.right, cutout.right) : Math.max(bars.left, cutout.left);
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            params.topMargin = baseTop + Math.max(bars.top, cutout.top);
+            params.setMarginStart(baseStart + startInset);
+            v.setLayoutParams(params);
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(mCloseButton);
+    }
+
+    /** Fades the close button with the player controls instead of popping it in and out. */
+    private void setCloseButtonVisible(boolean visible) {
+        mCloseButton.animate().cancel();
+        if (visible) {
+            if (mCloseButton.getVisibility() != View.VISIBLE) {
+                mCloseButton.setAlpha(0f);
+                mCloseButton.setVisibility(View.VISIBLE);
+            }
+            mCloseButton.animate().alpha(1f).setDuration(200).setInterpolator(new DecelerateInterpolator()).start();
+        } else {
+            if (mCloseButton.getVisibility() != View.VISIBLE) {
+                return;
+            }
+            mCloseButton
+                .animate()
+                .alpha(0f)
+                .setDuration(150)
+                .setInterpolator(new DecelerateInterpolator())
+                .withEndAction(() -> mCloseButton.setVisibility(View.INVISIBLE))
+                .start();
+        }
+    }
+
     private void hideSystemUI() {
         // Check if window is null
         if (getWindow() == null) {

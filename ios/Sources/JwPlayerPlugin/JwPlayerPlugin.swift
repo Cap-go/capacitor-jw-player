@@ -714,24 +714,21 @@ class CustomPlayerViewController: JWPlayerViewController, JWPlayerViewController
 
     // Setup and add the custom close button
     private func setupCloseButton() {
-        closeButton = UIButton(type: .custom)
-        closeButton.setTitle("✕", for: .normal)
-        closeButton.setTitleColor(.white, for: .normal)
-        closeButton.backgroundColor = UIColor(white: 0, alpha: 0.6)
-        closeButton.layer.cornerRadius = 15 // Smaller corner radius
-        closeButton.titleLabel?.font = UIFont.systemFont(ofSize: 18, weight: .bold)
-        closeButton.addTarget(self, action: #selector(closeButtonTapped), for: .allTouchEvents)
-        closeButton.tag = 2136
+        let button = PlayerCloseButton(type: .custom)
+        closeButton = button
+        button.tag = 2136
+        // Fires once, on a completed tap inside the button (not on every touch event)
+        button.addTarget(self, action: #selector(closeButtonTapped), for: .touchUpInside)
 
-        // Position the button in the top-left corner
-        closeButton.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(closeButton)
+        // Position the button in the top-left corner, inside the safe area
+        button.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(button)
 
         NSLayoutConstraint.activate([
-            closeButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 15),
-            closeButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 15),
-            closeButton.widthAnchor.constraint(equalToConstant: 30),
-            closeButton.heightAnchor.constraint(equalToConstant: 30)
+            button.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            button.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 8),
+            button.widthAnchor.constraint(equalToConstant: PlayerCloseButton.size),
+            button.heightAnchor.constraint(equalToConstant: PlayerCloseButton.size)
         ])
 
         // Make sure it's always on top
@@ -836,10 +833,16 @@ class CustomPlayerViewController: JWPlayerViewController, JWPlayerViewController
         print("[JWPlayer] Control bar visibility changed: \(isVisible)")
         let targetAlpha: CGFloat = isVisible ? 1.0 : 0.0
 
-        // Set alpha directly without animation
+        // Fade with the player controls instead of popping in/out. Starts from the
+        // current presentation value so rapid toggles retarget without jumping.
         // Ensure closeButton is not nil before accessing
         guard let button = self.closeButton else { return }
-        button.alpha = targetAlpha
+        UIView.animate(
+            withDuration: isVisible ? 0.2 : 0.15,
+            delay: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut],
+            animations: { button.alpha = targetAlpha }
+        )
 
         // Emit controlsChanged event to match other platforms
         callbackHandler?.notifyEventListener("controlsChanged", data: ["visible": isVisible])
