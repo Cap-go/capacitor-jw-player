@@ -30,6 +30,7 @@ We build, improve and fix our plugins with heavy use of AI, so issues usually ge
 
 ## Key features
 
+- **Foldable ready**: tested on iPhone Duo. See [Foldables, tablets and split screen](#foldables-tablets-and-split-screen).
 - **Playback**: `initialize()` with your license key, then `play()`, `pause()`, `resume()`, `stop()` and `seekTo()`.
 - **Playlists**: `loadPlaylist()`, `loadPlaylistWithItems()` and `setPlaylistIndex()`.
 - **Tracks**: audio track and captions selection.
@@ -78,6 +79,13 @@ npx cap sync
 Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
 
 No plugin API was removed: the JavaScript API of v9 is the same as v8.
+
+## Foldables, tablets and split screen
+
+The player re-lays out when the device folds or unfolds and keeps clear of the camera and system rails.
+
+- **iPhone Duo**: tested on the iPhone Duo simulator (iOS 27.2) on the folded cover screen, the unfolded inner screen, and through a live fold and unfold.
+- **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: once the video size is known and the player is visible on screen, the picture-in-picture source rect is recomputed from the player's current bounds on a fold, unfold, rotation or resize. A resize before the video metadata arrives, or while the player has no visible area, leaves the previous rect in place.
 
 ## Install
 
