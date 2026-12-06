@@ -85,7 +85,7 @@ No plugin API was removed: the JavaScript API of v9 is the same as v8.
 The player re-lays out when the device folds or unfolds and keeps clear of the camera and system rails.
 
 - **iPhone Duo**: tested on the iPhone Duo simulator (iOS 27.2) on the folded cover screen, the unfolded inner screen, and through a live fold and unfold.
-- **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: the picture-in-picture source rect is recomputed from the player's current bounds on every fold, unfold, rotation or resize.
+- **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: once the video size is known and the player is visible on screen, the picture-in-picture source rect is recomputed from the player's current bounds on a fold, unfold, rotation or resize. A resize before the video metadata arrives, or while the player has no visible area, leaves the previous rect in place.
 
 ## Install
 
